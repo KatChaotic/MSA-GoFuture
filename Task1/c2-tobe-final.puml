@@ -1,0 +1,193 @@
+@startuml Container_Diagram_Full_Infrastructure
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(passenger, "Пассажир", "Заказывает поездки")
+Person(driver, "Водитель", "Принимает заказы и получает выплаты")
+Person(manager, "Корпоративный менеджер", "Управляет счетами")
+Person(accountant, "Бухгалтер", "Контролирует выплаты")
+' Person(dev_engineer, "Разработчик", "Разрабатывает новые функции")
+Person(sre_engineer, "SRE инженер", "Мониторит и поддерживает систему")
+
+System_Boundary(go_future_system, "GoFuture Platform") {
+    ' ### КЛИЕНТСКИЕ ПРИЛОЖЕНИЯ ###
+    System_Boundary(apps, "Приложения") {
+        Container(mobile_passenger, "Пассажирское приложение", "iOS/Android/Huawei", "Интерфейс для пассажиров")
+        Container(mobile_driver, "Водительское приложение", "iOS/Android/Huawei", "Интерфейс для водителей")
+        
+        Container(web_portal, "Корпоративный веб-портал", "Web Application (React)", "Управление заказами")
+        Container(admin_portal, "Админ-панель", "Web Application (React)", "Управление выплатами")
+    }
+
+    ' ### Клиентские сервисы ###
+    System_Boundary(apis, "Внешний API") {
+        Container(app_passenger_bff, "API для пассажира", "", "BFF")
+        Container(app_driver_bff, "API для водителей", "", "BFF")
+        Container(app_portal_bff, "API для корпоративного портала", "", "BFF")
+        Container(app_admin_bff, "API для админ-панели", "", "BFF")
+    }
+
+    ' ### Доменные микросервисы ###
+
+    System_Boundary(users, "Пользователи") {
+        Container(idm, "Identity Manager", "", "Система авторизации и аутентификации")
+
+        ' Пользователи
+        Container(app_passengers_service, "Passengers Service", "Django", "Управление пассажирами, персональные данные / настройки")
+        Container(app_drivers_service, "Drivers Service", "Django", "Управление водителями, персональные данные / настройки")
+        Container(app_portal_service, "Portal Service", "Django", "Управление корпоративными клиентами")
+    }
+
+    System_Boundary(domains, "Доменные сервисы") {
+
+        ' Оркестраторы
+        Container(app_booking_service, "Booking Service", "Django", "Оркестрация процесса поездки")
+
+        ' Сервисы бизнес-логики
+        Container(app_payments_service, "Payments Service", "Django", "Обработка платежей за поездки")
+        Container(app_pricing_service, "Pricing Service", "Django", "Ценообразование поездок")
+        Container(app_geography_service, "Geography Service", "Django", "Геопоиск и маршрутизация поездок")
+        Container(app_payout_service, "Payout Service", "Django", "Выплаты водителям")
+        Container(app_fraud_service, "Fraud Service", "Django", "Обнаружение мошенничества")
+
+        Container(app_notification_service, "Notification Service", "", "Отправка уведомлений на устройства")
+    }
+    
+    ' ### МОНИТОРИНГ И OBSERVABILITY ###
+    System_Boundary(observability, "Наблюдаемость") {
+        Container(monitoring, "Prometheus", "Monitoring System", "Сбор метрик и мониторинг")
+        Container(grafana, "Grafana", "Dashboard System", "Визуализация метрик и дашборды")
+        Container(loki, "Loki", "Log Aggregation", "Сбор и анализ логов")
+        Container(alert_manager, "Alertmanager", "Alert System", "Управление алертами")
+    }
+    
+    ' ### CI/CD ИНФРАСТРУКТУРА ###
+    ' Container(jenkins, "Jenkins", "CI/CD Server", "Сборка и деплой монолита")
+    ' Container(artifact_repo, "Artifact Repository", "Docker Registry", "Хранение образов приложения")
+    ' Container(ci_worker, "CI/CD Workers", "VM/Containers", "Выполнение задач сборки и тестов")
+    
+    ' ### АНАЛИТИЧЕСКАЯ ИНФРАСТРУКТУРА ###
+    System_Boundary(analytics, "Аналитика") {
+        Container(app_analytics_service, "Analytics Service", "AirFlow", "Сбор дополнительной аналитики из доменных микросервисов")
+
+        Container(analytics_engine, "Analytics Engine", "Spark/Flink", "Обработка аналитических данных")
+        ContainerDb(analytics_db, "Analytics DB", "ClickHouse", "Хранение аналитических данных")
+        Container(datalens, "DataLens", "BI Tool", "Визуализация бизнес-метрик")
+    }
+}
+
+' ### ВНЕШНИЕ СИСТЕМЫ ###
+System_Ext(yandex_pay, "Яндекс.Пэй", "Платежный шлюз")
+System_Ext(stripe, "Stripe", "Платежный шлюз для Южной Америки и Азии")
+
+System_Ext(yandex_maps, "Яндекс.Карты", "Картографический сервис")
+System_Ext(google_maps, "Google Maps", "Картографический сервис для Южной Америки")
+System_Ext(baidu_maps, "Baidu Maps", "Картографический сервис для Юго-Восточной Азии")
+
+System_Ext(fcm, "FCM", "Push-сервис Google")
+System_Ext(apns, "APNs", "Push-сервис Apple")
+System_Ext(huawei_push, "Huawei Push Kit", "Push-сервис Huawei")
+System_Ext(bank_api, "API Банка", "Банковские выплаты")
+
+' ### СВЯЗИ ПОЛЬЗОВАТЕЛЕЙ ###
+Rel(passenger, mobile_passenger, "Использует")
+Rel(driver, mobile_driver, "Использует")
+Rel(manager, web_portal, "Использует")
+Rel(accountant, admin_portal, "Использует")
+' Rel(dev_engineer, jenkins, "Запускает сборки")
+Rel(sre_engineer, grafana, "Мониторит систему")
+Rel(sre_engineer, alert_manager, "Настраивает алерты")
+
+' ### БЕЗОПАСНОСТЬ ###
+Rel(app_passenger_bff, idm, "Авторизация", "gRPC")
+Rel(app_driver_bff, idm, "Авторизация", "gRPC")
+Rel(app_portal_bff, idm, "Авторизация", "gRPC")
+Rel(app_admin_bff, idm, "Авторизация", "gRPC")
+
+Rel(idm, app_passengers_service, "Читает", "gRPC")
+Rel(idm, app_drivers_service, "Читает", "Rest/HTTP")
+Rel(idm, app_portal_service, "Читает", "gRPC")
+
+' ### БИЗНЕС-ЛОГИКА ###
+' Приложение
+Rel(mobile_passenger, app_passenger_bff, "Использует", "Rest/HTTP + WebSocket")
+
+Rel(mobile_driver, app_driver_bff, "Использует", "Rest/HTTP + WebSocket")
+
+Rel(web_portal, app_portal_bff, "Использует", "Rest/HTTP + WebSocket")
+
+' Поездка
+Rel(app_passenger_bff, app_booking_service, "Начинает бронирование поездки", "Rest/HTTP")
+Rel(app_booking_service, app_drivers_service, "Назначает водителя", "Rest/HTTP")
+Rel(app_booking_service, app_pricing_service, "Запрашивает цену", "gRPC")
+Rel(app_booking_service, app_geography_service, "Построение маршрута", "Rest/HTTP (async)")
+Rel(app_booking_service, app_fraud_service, "Проверка на мошенничество", "Rest/HTTP (async)")
+Rel(app_booking_service, app_payments_service, "Проведение платежа клиента", "Rest/HTTP")
+Rel(app_booking_service, app_notification_service, "Отправляет уведомления на приложение", "async")
+
+' Анти фрод
+Rel(app_fraud_service, app_payments_service, "Читает данные", "Rest/HTTP")
+Rel(app_fraud_service, app_booking_service, "Читает данные", "Rest/HTTP")
+
+' Выплаты
+Rel(app_admin_bff, app_payout_service, "Инициирует выплату", "Rest/HTTP")
+Rel(app_payout_service, app_drivers_service, "Запрашивает данные", "Rest/HTTP")
+
+' ### Внешняя интеграция ###
+' Платежи
+Rel(app_payout_service, bank_api, "Проводит выплаты", "Rest/HTTP")
+
+Rel(app_payments_service, yandex_pay, "Обработка платежей")
+Rel(app_payments_service, stripe, "Обработка платежей")
+
+' Геоданные и геосервисы
+Rel(app_geography_service, yandex_maps, "Запрос геоданных", "Rest/HTTP")
+Rel(app_geography_service, google_maps, "Запрос геоданных", "Rest/HTTP")
+Rel(app_geography_service, baidu_maps, "Запрос геоданных", "Rest/HTTP")
+
+' Уведомления
+Rel(app_notification_service, fcm, "Отправка уведомления (Android)")
+Rel(app_notification_service, apns, "Отправка уведомления (iOS)")
+Rel(app_notification_service, huawei_push, "Отправка уведомления (Huawei)")
+
+' ### МОНИТОРИНГ ###
+Rel(app_booking_service, loki, "Логирует", "LokiLogs")
+Rel(app_notification_service, loki, "Логирует", "LokiLogs")
+Rel(app_payments_service, loki, "Логирует", "LokiLogs")
+Rel(app_geography_service, loki, "Логирует", "LokiLogs")
+Rel(app_fraud_service, loki, "Логирует", "LokiLogs")
+Rel(app_drivers_service, loki, "Логирует", "LokiLogs")
+Rel(app_passengers_service, loki, "Логирует", "LokiLogs")
+Rel(app_pricing_service, loki, "Логирует", "LokiLogs")
+
+Rel(app_booking_service, monitoring, "Мониторинг", "Prometheus")
+Rel(app_notification_service, monitoring, "Мониторинг", "Prometheus")
+Rel(app_payments_service, monitoring, "Мониторинг", "Prometheus")
+Rel(app_geography_service, monitoring, "Мониторинг", "Prometheus")
+Rel(app_fraud_service, monitoring, "Мониторинг", "Prometheus")
+Rel(app_drivers_service, monitoring, "Мониторинг", "Prometheus")
+Rel(app_passengers_service, monitoring, "Мониторинг", "Prometheus")
+Rel(app_pricing_service, monitoring, "Мониторинг", "Prometheus")
+
+Rel(monitoring, grafana, "Данные для дашбордов", "PromQL")
+Rel(grafana, monitoring, "Запросы метрик", "PromQL")
+Rel(monitoring, alert_manager, "Алерты", "Alert Rules")
+
+' ### CI/CD ###
+
+
+' ### АНАЛИТИКА ###
+Rel(app_analytics_service, app_passengers_service, "Читает данные", "SQL")
+Rel(app_analytics_service, app_portal_service, "Читает данные", "SQL")
+Rel(app_analytics_service, app_booking_service, "Читает данные", "SQL")
+Rel(app_analytics_service, app_payments_service, "Читает данные", "SQL")
+Rel(app_analytics_service, app_drivers_service, "Читает данные", "SQL")
+Rel(app_analytics_service, app_payout_service, "Читает данные", "SQL")
+Rel(app_analytics_service, app_fraud_service, "Читает данные", "SQL")
+
+Rel(app_analytics_service, analytics_engine, "Обработка данных", "ETL")
+
+Rel(analytics_engine, analytics_db, "Запись данных", "ETL")
+
+Rel(analytics_db, datalens, "Визуализация отчетов", "SQL")
+
+@enduml
