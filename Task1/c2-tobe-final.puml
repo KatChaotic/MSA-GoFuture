@@ -51,6 +51,8 @@ System_Boundary(go_future_system, "GoFuture Platform") {
 
         Container(app_notification_service, "Notification Service", "", "Отправка уведомлений на устройства")
     }
+
+    ContainerQueue(event_bus, "Event Bus", "kafka", "Шина сообщений")
     
     ' ### МОНИТОРИНГ И OBSERVABILITY ###
     System_Boundary(observability, "Наблюдаемость") {
@@ -115,14 +117,27 @@ Rel(mobile_driver, app_driver_bff, "Использует", "Rest/HTTP + WebSocke
 
 Rel(web_portal, app_portal_bff, "Использует", "Rest/HTTP + WebSocket")
 
+Rel(event_bus, app_passenger_bff, "События")
+
 ' Поездка
-Rel(app_passenger_bff, app_booking_service, "Начинает бронирование поездки", "Rest/HTTP")
-Rel(app_booking_service, app_drivers_service, "Назначает водителя", "Rest/HTTP")
-Rel(app_booking_service, app_pricing_service, "Запрашивает цену", "gRPC")
-Rel(app_booking_service, app_geography_service, "Построение маршрута", "Rest/HTTP (async)")
-Rel(app_booking_service, app_fraud_service, "Проверка на мошенничество", "Rest/HTTP (async)")
-Rel(app_booking_service, app_payments_service, "Проведение платежа клиента", "Rest/HTTP")
-Rel(app_booking_service, app_notification_service, "Отправляет уведомления на приложение", "async")
+Rel(app_passenger_bff, event_bus, "Начинает бронирование поездки")
+Rel(event_bus, app_booking_service, "Начинает бронирование поездки")
+
+Rel(app_booking_service, event_bus, "Назначает водителя")
+Rel(app_drivers_service, event_bus, "Назначает водителя")
+
+Rel(event_bus, app_pricing_service, "Слушает события")
+Rel(app_pricing_service, event_bus, "Обновляет цену")
+
+Rel(event_bus, app_geography_service, "Слушает события")
+Rel(event_bus, app_geography_service, "Обновляет маршрут")
+
+Rel(event_bus, app_fraud_service, "Проверка на антифрод")
+Rel(app_fraud_service, event_bus, "Публикует результат проверки")
+
+Rel(event_bus, app_payments_service, "Проведение платежей")
+
+Rel(app_booking_service, event_bus, "Публикует уведомления")
 
 ' Анти фрод
 Rel(app_fraud_service, app_payments_service, "Читает данные", "Rest/HTTP")
@@ -145,6 +160,8 @@ Rel(app_geography_service, google_maps, "Запрос геоданных", "Rest
 Rel(app_geography_service, baidu_maps, "Запрос геоданных", "Rest/HTTP")
 
 ' Уведомления
+Rel(event_bus, app_notification_service, "Слушает события")
+
 Rel(app_notification_service, fcm, "Отправка уведомления (Android)")
 Rel(app_notification_service, apns, "Отправка уведомления (iOS)")
 Rel(app_notification_service, huawei_push, "Отправка уведомления (Huawei)")
