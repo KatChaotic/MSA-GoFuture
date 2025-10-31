@@ -117,6 +117,8 @@ Rel(mobile_driver, app_driver_bff, "Использует", "Rest/HTTP + WebSocke
 
 Rel(web_portal, app_portal_bff, "Использует", "Rest/HTTP + WebSocket")
 
+Rel(admin_portal, app_admin_bff, "Использует", "Rest/HTTP")
+
 Rel(event_bus, app_passenger_bff, "События")
 
 ' Поездка
