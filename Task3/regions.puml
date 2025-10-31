@@ -1,0 +1,70 @@
+@startuml GoFutureTopicsDiagram
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Person(south_america_users, "Пользователи Южной Америки")
+Person(south_eastern_asia_users, "Пользователи Юго-Восточной Азии")
+
+System_Boundary(south_america_region, "Южная Америка") {
+    Container(dns_america, "DNS / CDN / Firewall", "cloudflare", "Фильтрует трафик, выбирает ближайший регион")
+
+    System_Boundary(south_america_main, "Основной: Сан-Паулу + Лима + Богота") {
+        Container(platform_america_main, "Платформа GoFuture")
+        ContainerDb(local_db_america_main, "БД Платформы")
+
+        ContainerDb(analytics_db_america, "Аналитическая БД")
+    }
+
+    System_Boundary(south_america_backup, "Резервный: Буэнос-Айрес + Сантьяго") {
+        Container(platform_america_backup, "Платформа GoFuture")
+        ContainerDb(local_db_america_backup, "БД Платформы Реплика")
+    }
+}
+
+System_Boundary(south_eastern_asia_region, "Юго-Восточная Азия") {
+    Container(dns_asia, "DNS / CDN / Firewall", "cloudflare", "Фильтрует трафик, выбирает ближайший регион")
+
+    System_Boundary(south_eastern_asia_main, "Основной: Джакарта + Манила + Бангкок") {
+        Container(platform_asia_main, "Платформа GoFuture")
+        ContainerDb(local_db_asia_main, "БД Платформы")
+
+        ContainerDb(analytics_db_asia, "Аналитическая БД")
+    }
+
+    System_Boundary(south_eastern_asia_backup, "Резервный: Хошимин + Куала-Лумпур + Сингапур") {
+        Container(platform_asia_backup, "Платформа GoFuture")
+        ContainerDb(local_db_asia_backup, "БД Платформы")
+    }
+}
+
+Rel(south_america_users, dns_america, "Запросы")
+Rel(south_eastern_asia_users, dns_asia, "Запросы")
+
+' Америка
+Rel(dns_america, platform_america_main, "Чистый трафик")
+Rel(dns_america, platform_america_backup, "Чистый трафик")
+
+Rel(platform_america_main, local_db_america_main, "Использует")
+Rel(platform_america_main, analytics_db_america, "Записывает")
+
+Rel(platform_america_backup, local_db_america_backup, "Использует")
+Rel(platform_america_backup, analytics_db_america, "Асинхронная запись")
+
+Rel(local_db_america_backup, local_db_america_main, "Асинхронная Репликация")
+
+' Азия
+Rel(dns_asia, platform_asia_main, "Чистый трафик")
+Rel(dns_asia, platform_asia_backup, "Чистый трафик")
+
+Rel(platform_asia_main, local_db_asia_main, "Использует")
+Rel(platform_asia_main, local_db_asia_backup, "Записывает")
+
+Rel(platform_asia_backup, platform_asia_backup, "Использует")
+Rel(platform_asia_backup, local_db_asia_backup, "Асинхронная запись")
+
+Rel(platform_asia_backup, local_db_asia_main, "Асинхронная Репликация")
+
+' Кросс-Репликация
+BiRel(local_db_america_main, local_db_asia_main, "Асинхронная Кросс-Репликация")
+BiRel(analytics_db_america, analytics_db_asia, "Асинхронная Кросс-Репликация")
+
+@enduml

@@ -1,0 +1,148 @@
+@startuml GoFutureTopicsDiagram
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+' ### Микросервисы ###
+
+' Оркестраторы
+Container(app_booking_service, "Booking Service", "Django", "Оркестрация процесса поездки")
+
+' Сервисы бизнес-логики
+Container(app_payments_service, "Payments Service", "Django", "Обработка платежей за поездки")
+Container(app_pricing_service, "Pricing Service", "Django", "Ценообразование поездок")
+Container(app_geography_service, "Geography Service", "Django", "Геопоиск и маршрутизация поездок")
+Container(app_fraud_service, "Fraud Service", "Django", "Обнаружение мошенничества")
+
+Container(app_notification_service, "Notification Service", "", "Отправка уведомлений на устройства")
+
+Container(app_drivers_service, "Drivers Service", "Django", "Управление водителями, персональные данные / настройки")
+Container(app_passenger_bff, "API для пассажира", "", "BFF, Отправка событий клиенту через websocket")
+
+' ### Топики ###
+
+' Бронирование
+ComponentQueue(BookingCreated, "Топик BookingCreated", "kafka")
+ComponentQueue(BookingUpdated, "Топик BookingUpdated", "kafka")
+ComponentQueue(BookingCanceled, "Топик BookingCanceled", "kafka")
+ComponentQueue(BookingConfirmed, "Топик BookingConfirmed", "kafka")
+
+' Поездка
+ComponentQueue(RideStarted, "Топик RideStarted", "kafka")
+ComponentQueue(RideCompleted, "Топик RideCompleted", "kafka")
+ComponentQueue(RouteChanged, "Топик RouteChanged", "kafka")
+ComponentQueue(DriverLocationChanged, "Топик DriverLocationChanged", "kafka")
+ComponentQueue(BookingPriceChanged, "Топик RouteChanged", "kafka")
+
+' Резервация средств
+ComponentQueue(PaymentsReservation, "Топик PaymentReservation", "kafka")
+ComponentQueue(PaymentReservationCancelled, "Топик PaymentReservationCancelled", "kafka")
+ComponentQueue(PaymentReservationCompleted, "Топик PaymentReservationCompleted", "kafka")
+ComponentQueue(PaymentReservationFailed, "Топик PaymentReservationFailed", "kafka")
+
+' Списание средств
+ComponentQueue(PaymentWithdrawal, "Топик PaymentWithdrawal", "kafka")
+ComponentQueue(PaymentWithdrawalCompleted, "Топик PaymentWithdrawalCompleted", "kafka")
+ComponentQueue(PaymentWithdrawalFailed, "Топик PaymentWithdrawalFailed", "kafka")
+
+' Возврат средств
+ComponentQueue(PaymentRefund, "Топик PaymentRefund", "kafka")
+ComponentQueue(PaymentRefundCompleted, "Топик PaymentRefundCompleted", "kafka")
+ComponentQueue(PaymentRefundFailed, "Топик PaymentRefundFailed", "kafka")
+
+' Анти-фрод
+ComponentQueue(FraudAccepted, "Топик FraudAccepted", "kafka")
+ComponentQueue(FraudDetected, "Топик FraudDetected", "kafka")
+
+' Водитель
+ComponentQueue(DriverSearching, "Топик DriverSearching", "kafka")
+ComponentQueue(DriverAssigned, "Топик DriverAssigned", "kafka")
+ComponentQueue(DriverUnassigned, "Топик DriverUnassigned", "kafka")
+ComponentQueue(DriverArrived, "Топик DriverArrived", "kafka")
+
+' Уведомления
+ComponentQueue(Notifications, "Топик Notifications", "kafka")
+
+' ### Мониторинг ###
+
+System(kafka, "Kafka", "Обрабатывает все топики")
+
+Container(kafka_exporter, "Kafka Prometheus Exporter", "", "Предоставление метрик kafka в Prometheus формате")
+
+Container(prometheus, "Метрики Prometheus", "prometheus", "Сбор и хранение метрик")
+Container(grafana, "Дашборды Grafana", "grafana", "Отображение метрик системы")
+Container(alert_manager, "Alert Manager", "", "Настройка алертов")
+
+' ### Отношения ###
+
+' Frontend
+Rel(BookingPriceChanged, app_passenger_bff, "Читает")
+Rel(RouteChanged, app_passenger_bff, "Читает")
+Rel(DriverLocationChanged, app_passenger_bff, "Читает")
+Rel(DriverAssigned, app_passenger_bff, "Читает")
+
+' Booking Service
+Rel(app_booking_service, BookingCreated, "Публикует")
+Rel(app_booking_service, BookingCanceled, "Публикует")
+Rel(app_booking_service, BookingConfirmed, "Публикует")
+
+Rel(app_booking_service, PaymentsReservation, "Публикует")
+Rel(app_booking_service, PaymentWithdrawal, "Публикует")
+Rel(app_booking_service, PaymentRefund, "Публикует")
+Rel(app_booking_service, RideStarted, "Публикует")
+Rel(app_booking_service, RideCompleted, "Публикует")
+
+Rel(PaymentReservationFailed, app_booking_service, "Читает")
+Rel(PaymentReservationCompleted, app_booking_service, "Читает")
+Rel(PaymentReservationCancelled, app_booking_service, "Читает")
+Rel(FraudDetected, app_booking_service, "Читает")
+
+Rel(app_booking_service, Notifications, "Публикует")
+
+' Payments Service
+Rel(PaymentsReservation, app_payments_service, "Читает")
+Rel(PaymentWithdrawal, app_payments_service, "Читает")
+Rel(PaymentRefund, app_payments_service, "Читает")
+
+Rel(app_payments_service, PaymentReservationCompleted, "Публикует")
+Rel(app_payments_service, PaymentReservationFailed, "Публикует")
+Rel(app_payments_service, PaymentWithdrawalCompleted, "Публикует")
+Rel(app_payments_service, PaymentWithdrawalFailed, "Публикует")
+Rel(app_payments_service, PaymentRefundCompleted, "Публикует")
+Rel(app_payments_service, PaymentRefundFailed, "Публикует")
+
+' Geography Service
+Rel(app_geography_service, DriverLocationChanged, "Публикует")
+Rel(app_geography_service, RouteChanged, "Публикует")
+Rel(app_geography_service, DriverArrived, "Публикует")
+
+Rel(DriverAssigned, app_geography_service, "Читает")
+Rel(DriverUnassigned, app_geography_service, "Читает")
+Rel(BookingCreated, app_geography_service, "Читает")
+Rel(BookingUpdated, app_geography_service, "Читает")
+
+' Pricing Service
+Rel(app_pricing_service, BookingPriceChanged, "Публикует")
+
+Rel(BookingCreated, app_pricing_service, "Читает")
+Rel(BookingUpdated, app_pricing_service, "Читает")
+Rel(RouteChanged, app_pricing_service, "Читает")
+
+' Driver service
+Rel(DriverSearching, app_drivers_service, "Читает")
+Rel(DriverUnassigned, app_drivers_service, "Читает")
+Rel(app_drivers_service, DriverAssigned, "Публикует")
+
+' Fraud Service
+Rel(PaymentReservationCompleted, app_fraud_service, "Читает")
+Rel(app_fraud_service, FraudAccepted, "Публикует")
+Rel(app_fraud_service, FraudDetected, "Публикует")
+
+' Notifications
+Rel(Notifications, app_notification_service, "Читает")
+
+' Мониторинг
+Rel(kafka_exporter, kafka, "Собирает метрики")
+Rel(prometheus, kafka_exporter, "Собирает метрики")
+Rel(alert_manager, prometheus, "Читает")
+Rel(grafana, prometheus, "Читает")
+
+@enduml
