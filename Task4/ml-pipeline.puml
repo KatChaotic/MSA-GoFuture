@@ -1,0 +1,54 @@
+@startuml Container_Diagram_Full_Infrastructure
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(ml_engineer, "ML Engineer")
+Person(data_engineer, "Data Engineer")
+
+System_Boundary(go_future_system, "GoFuture Platform") {
+    Container(services, "Доменные сервисы", "")
+
+    ContainerQueue(event_bus, "Event Bus", "kafka", "Шина сообщений")
+
+    Container(data_lake, "DataLake", "", "Сырые данные")
+
+    System_Boundary(ml, "Machine Learning") {
+        Container(ml_model, "ML-Модель")
+
+        Container(ml_service, "ML-Сервис")
+    }
+
+    Container(airflow, "Analytics Service", "airflow", "Оркестрация потоков данных")
+    Container(etl_engine, "ETL Engine", "Spark/Flink", "Валидация / Трансформация / Запись потоковых данных")
+
+    ContainerDb(analytics_db, "Analytics DB", "ClickHouse", "Хранение аналитических данных")
+    Container(data_lens, "DataLens", "BI Tool", "Визуализация бизнес-метрик")
+}
+
+' Пользователи
+
+Rel(ml_engineer, data_lens, "Анализирует")
+Rel(data_engineer, data_lens, "Анализирует")
+
+Rel(ml_engineer, ml_model, "Обучает")
+
+' ML Сервисы
+
+Rel(ml_model, data_lake, "Использует для обучения")
+
+Rel(ml_service, ml_model, "Использует")
+
+BiRel(event_bus, ml_service, "Задачи / Результат")
+
+' Поток данных
+
+Rel(services, event_bus, "Публикуют события")
+
+Rel(airflow, etl_engine, "Оркестрирует пайплайном данных")
+
+Rel(event_bus, etl_engine, "События")
+Rel(etl_engine, data_lake, "Сохраняет сырые проверенные данные")
+Rel(etl_engine, analytics_db, "Сохраняет преобразованные данные")
+
+Rel_Up(data_lens, analytics_db, "Использует")
+
+@enduml
