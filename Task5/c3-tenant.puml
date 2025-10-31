@@ -1,0 +1,78 @@
+@startuml Container_Diagram_MultiTenant_Infrastructure
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Person(users, "Пользователи", "Заказывает поездки")
+
+System_Boundary(go_future_system, "GoFuture Platform") {
+    Container(apps, "Приложения")
+
+    Container(bff, "Публичный АПИ Контур", "BFF", "Авторизует и перенаправляет запрос")
+
+    Container_Boundary(idm, "Identity Manager") {
+        Component(idm_api, "Identity Manager API", "", "Авторизация и Аутентификация")
+
+        ComponentDb(idm_audit, "Audit DB", "Postgres", "Хранение аудитных логов")
+
+        ComponentDb(idm_users_db, "Users DB", "Postgres", "Хранение данных о пользователях и правах доступа")
+    }
+
+    Container_Boundary(tenant_controller, "Tenant Controller") {
+        Component(tenant_controller_api, "API Конфигураций", "Django", "Управление тенантом / Предоставляет данные о тенантах")
+        Component(tenant_controller_service, "Tenant Service", "Django", "Оркестрация создания или удаление тенантов")
+
+        ComponentDb(tenant_controller_cache, "Tenant Cache", "redis", "Кеширование конфигураций")
+        ComponentDb(tenant_controller_db, "Tenant Configurations DB", "Postgres", "Хранение конфигураций и подключений")
+    }
+
+    Container_Boundary(services, "GoFuture Services") {
+        Component(service_api, "Сервис платформы", "")
+
+        Component(service_controller, "Контроллер сервиса", "")
+
+        Component(service_db, "Service Common DB", "Postgres", "Общая база данных для конфигураций сервиса или общих данных между тенантами")
+        
+        Component(service_instance_db_1, "Service Instance DB (1)", "Postgres", "Изолированная база данных для определенного тенанта")
+        Component(service_instance_db_2, "Service Instance DB (2)", "Postgres", "Изолированная база данных для определенного тенанта")
+    }
+}
+
+System_Ext(devops_api, "k8s cluster API", "API для управления инфраструктурой")
+
+' Пользователи
+
+Rel(users, apps, "Использует")
+Rel(apps, bff, "API Запрос", "Rest/HTTP")
+
+' Внешний контур
+
+Rel_Left(bff, idm_api, "Авторизация пользователя", "gRPC")
+Rel(bff, tenant_controller_cache, "Дополняет запрос данными о тенанте", "redis")
+Rel(bff, service_api, "API Запрос", "Rest/HTTP")
+
+' Idm
+Rel(idm_api, idm_users_db, "Использует", "SQL")
+Rel(service_api, idm_audit, "Логирование действий", "async / kafka")
+
+' Тенанты
+
+Rel(tenant_controller_cache, tenant_controller_api, "Запрос данных", "gRPC")
+Rel(tenant_controller_api, tenant_controller_db, "Использует", "SQL")
+
+Rel(tenant_controller_service, tenant_controller_db, "Использует", "SQL")
+
+Rel(tenant_controller_api, tenant_controller_service, "Задачи", "async / kafka")
+BiRel(tenant_controller_service, service_controller, "Задачи / Результат", "async / kafka")
+
+' Сервис тенанта
+
+Rel(service_api, tenant_controller_cache, "Читает конфигурацию", "gRPC")
+
+Rel(service_api, service_db, "Использует", "SQL")
+Rel(service_api, service_instance_db_1, "Использует для обработки Тенанта 1", "SQL")
+Rel(service_api, service_instance_db_2, "Использует для обработки Тенанта 2", "SQL")
+
+Rel(service_controller, devops_api, "Запрашивает создание/удаление БД тенанта")
+Rel(devops_api, service_instance_db_1, "Управляет")
+Rel(devops_api, service_instance_db_2, "Управляет")
+
+@enduml

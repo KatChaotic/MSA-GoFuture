@@ -1,0 +1,32 @@
+@startuml Container_Diagram_MultiTenant_Infrastructure
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Person(users, "Пользователи", "Заказывает поездки")
+
+System_Boundary(go_future_system, "GoFuture Platform") {
+    Container(apps, "Приложения")
+
+    Container(bff, "Публичный АПИ Контур", "", "Авторизует и перенаправляет запрос")
+
+    Container(idm, "Identity Manager", "", "Авторизация и Аутентификация")
+
+    Container(tenant_controller, "Tenant Controller", "", "Управление тенантом / Конфигурации / Настройки подключений и т.д.")
+
+    Container(services, "GoFuture Services", "", "Сервисы платформы, умеющие работать с несколькими тенантами")
+}
+
+Rel(users, apps, "Использует")
+
+Rel(apps, bff, "API Запрос", "Rest/HTTP")
+
+Rel(bff, idm, "Авторизация пользователя", "gRPC")
+Rel(bff, tenant_controller, "Дополняет запрос данными о тенанте", "gRPC")
+
+Rel(bff, services, "API Запрос", "Rest/HTTP")
+
+Rel(services, tenant_controller, "Читает конфигурацию", "gRPC")
+BiRel(tenant_controller, services, "Настройка тенанта", "async / kafka")
+
+Rel(services, idm, "Логирование действий", "async / kafka")
+
+@enduml
